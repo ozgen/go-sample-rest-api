@@ -1,6 +1,10 @@
 package logging
 
 import (
+	"bytes"
+	"fmt"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/sirupsen/logrus"
@@ -23,4 +27,18 @@ func TestNewLoggerLevel(t *testing.T) {
 			require.Equal(t, test.want, newLogger(test.level).GetLevel())
 		})
 	}
+}
+
+func TestLoggerReportsCaller(t *testing.T) {
+	var output bytes.Buffer
+	logger := newLogger("info")
+	logger.SetOutput(&output)
+	entry := logger.WithField("operation", "test")
+
+	_, file, line, ok := runtime.Caller(0)
+	entry.Info("caller is included")
+
+	require.True(t, ok)
+	require.Contains(t, output.String(), fmt.Sprintf("file=%q", fmt.Sprintf("%s:%d", filepath.Base(file), line+1)))
+	require.Contains(t, output.String(), "operation=test")
 }

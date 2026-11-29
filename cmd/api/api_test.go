@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"go-sample-rest-api/internal/metrics"
 	dbmocks "go-sample-rest-api/mocks/providers/db"
 	storagemocks "go-sample-rest-api/mocks/providers/storage"
 	"net/http"
@@ -13,7 +15,10 @@ import (
 
 func TestAPIServerRoutes(t *testing.T) {
 	server := NewAPIServer("", dbmocks.NewMockDB(t), storagemocks.NewMockImageStore(t))
-	router := server.newRouter()
+	telemetry, err := metrics.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, telemetry.Shutdown(context.Background())) })
+	router := server.newRouter(telemetry)
 
 	tests := []struct {
 		name, method, path string
@@ -49,6 +54,21 @@ func TestAPIServerRoutes(t *testing.T) {
 		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/swagger.json", nil))
 		require.Equal(t, http.StatusInternalServerError, response.Code)
 		require.Contains(t, response.Body.String(), "Failed to read swagger file")
+	})
+
+	t.Run("exports OpenTelemetry API and process metrics", func(t *testing.T) {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/camera_metadata/not-a-uuid", nil))
+		require.Equal(t, http.StatusBadRequest, response.Code)
+
+		response = httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+		require.Equal(t, http.StatusOK, response.Code)
+		body := response.Body.String()
+		require.Contains(t, body, "go_goroutines")
+		require.Contains(t, body, "process_cpu_seconds_total")
+		require.Regexp(t, `(?m)^http_server_request_duration_seconds_count\{[^\n]*http_response_status_code="400"[^\n]*http_route="/api/v1/camera_metadata/\{camID\}"[^\n]*\} 1$`, body)
+		require.NotContains(t, body, "not-a-uuid")
 	})
 }
 

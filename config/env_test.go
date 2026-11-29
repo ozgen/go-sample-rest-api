@@ -11,7 +11,7 @@ func TestInitConfigDefaults(t *testing.T) {
 	t.Chdir(t.TempDir())
 	unsetEnv(t,
 		"DB_USER", "DB_PASSWORD", "DB_NAME", "DB_HOST", "DB_PORT",
-		"JWT_SECRET", "JWT_EXPIRATION_IN_SECONDS", "SERVER_PORT",
+		"JWT_SECRET", "JWT_EXPIRATION_IN_SECONDS", "SERVER_PORT", "LOG_LEVEL",
 		"AZURE_CONTAINER_NAME", "AZURE_STORAGE_ACCOUNT_NAME", "AZURE_CONTAINER_ACCESS_KEY",
 	)
 
@@ -24,6 +24,7 @@ func TestInitConfigDefaults(t *testing.T) {
 		JWTSecret:               "not-so-secret-now-is-it?",
 		JWTExpirationInSeconds:  604800,
 		ServerPort:              "8080",
+		LogLevel:                "info",
 		AzureContainerName:      "test",
 		AzureStorageAccountName: "test",
 		AzureContainerAccessKey: "test",
@@ -40,6 +41,7 @@ func TestInitConfigOverrides(t *testing.T) {
 	t.Setenv("JWT_SECRET", "test-secret")
 	t.Setenv("JWT_EXPIRATION_IN_SECONDS", "3600")
 	t.Setenv("SERVER_PORT", "8085")
+	t.Setenv("LOG_LEVEL", "debug")
 	t.Setenv("AZURE_CONTAINER_NAME", "images")
 	t.Setenv("AZURE_STORAGE_ACCOUNT_NAME", "testaccount")
 	t.Setenv("AZURE_CONTAINER_ACCESS_KEY", "test-key")
@@ -53,6 +55,7 @@ func TestInitConfigOverrides(t *testing.T) {
 		JWTSecret:               "test-secret",
 		JWTExpirationInSeconds:  3600,
 		ServerPort:              "8085",
+		LogLevel:                "debug",
 		AzureContainerName:      "images",
 		AzureStorageAccountName: "testaccount",
 		AzureContainerAccessKey: "test-key",

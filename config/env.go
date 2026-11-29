@@ -15,6 +15,7 @@ type Config struct {
 	JWTSecret               string
 	JWTExpirationInSeconds  int64
 	ServerPort              string
+	LogLevel                string
 	AzureContainerName      string
 	AzureStorageAccountName string
 	AzureContainerAccessKey string
@@ -35,6 +36,7 @@ func initConfig() Config {
 		JWTSecret:               utils.GetEnv("JWT_SECRET", "not-so-secret-now-is-it?"),
 		JWTExpirationInSeconds:  utils.GetEnvAsInt("JWT_EXPIRATION_IN_SECONDS", 3600*24*7),
 		ServerPort:              utils.GetEnv("SERVER_PORT", "8080"),
+		LogLevel:                utils.GetEnv("LOG_LEVEL", "info"),
 		AzureContainerName:      utils.GetEnv("AZURE_CONTAINER_NAME", "test"),
 		AzureStorageAccountName: utils.GetEnv("AZURE_STORAGE_ACCOUNT_NAME", "test"),
 		AzureContainerAccessKey: utils.GetEnv("AZURE_CONTAINER_ACCESS_KEY", "test"),

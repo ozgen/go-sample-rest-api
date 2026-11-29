@@ -1,28 +1,52 @@
 package metrics
 
 import (
+	"context"
+	"net/http"
+
+	"github.com/gorilla/mux"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
-	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gorilla/mux/otelmux"
+	otelprometheus "go.opentelemetry.io/otel/exporters/prometheus"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/resource"
+	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 )
 
-func init() {
-	// Register the default Go runtime metrics
-	prometheus.MustRegister(collectors.NewGoCollector())
+const serviceName = "go-sample-rest-api"
 
-	// Register process metrics (CPU, memory usage, etc.)
-	prometheus.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+type Metrics struct {
+	provider *sdkmetric.MeterProvider
+	handler  http.Handler
 }
 
-var (
-	TotalRequests = promauto.NewCounter(prometheus.CounterOpts{
-		Name: "api_requests_total",
-		Help: "Total number of requests received by the API.",
-	})
+func New() (*Metrics, error) {
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
-	ResponseDuration = promauto.NewHistogram(prometheus.HistogramOpts{
-		Name:    "api_response_duration_seconds",
-		Help:    "Histogram of response times for the API.",
-		Buckets: prometheus.LinearBuckets(0.01, 0.05, 20),
-	})
-)
+	exporter, err := otelprometheus.New(otelprometheus.WithRegisterer(registry))
+	if err != nil {
+		return nil, err
+	}
+
+	provider := sdkmetric.NewMeterProvider(
+		sdkmetric.WithReader(exporter),
+		sdkmetric.WithResource(resource.NewWithAttributes(semconv.SchemaURL, semconv.ServiceName(serviceName))),
+	)
+	handler := promhttp.InstrumentMetricHandler(registry, promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
+	return &Metrics{provider: provider, handler: handler}, nil
+}
+
+func (m *Metrics) Middleware() mux.MiddlewareFunc {
+	return otelmux.Middleware(serviceName, otelmux.WithMeterProvider(m.provider))
+}
+
+func (m *Metrics) Handler() http.Handler {
+	return m.handler
+}
+
+func (m *Metrics) Shutdown(ctx context.Context) error {
+	return m.provider.Shutdown(ctx)
+}

@@ -1,21 +1,33 @@
 package logging
 
 import (
+	"fmt"
+	"go-sample-rest-api/config"
 	"os"
+	"path/filepath"
+	"runtime"
 
 	"github.com/sirupsen/logrus"
 )
 
-var log *logrus.Logger
+var log = newLogger(config.Envs.LogLevel)
 
-func init() {
-	log = logrus.New()
-	// Configure the logger (format, output, level, etc.)
+func newLogger(level string) *logrus.Logger {
+	log := logrus.New()
+	log.SetReportCaller(true)
 	log.SetFormatter(&logrus.TextFormatter{
 		FullTimestamp: true,
+		CallerPrettyfier: func(frame *runtime.Frame) (string, string) {
+			return "", fmt.Sprintf("%s:%d", filepath.Base(frame.File), frame.Line)
+		},
 	})
-	log.SetOutput(os.Stdout)       // Output to stdout, you can set it to a file or any io.Writer
-	log.SetLevel(logrus.InfoLevel) // Default level is Info, change it as needed
+	log.SetOutput(os.Stdout)
+	parsed, err := logrus.ParseLevel(level)
+	if err != nil {
+		parsed = logrus.InfoLevel
+	}
+	log.SetLevel(parsed)
+	return log
 }
 
 // GetLogger provides a global logger instance

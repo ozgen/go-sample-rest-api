@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/require"
 )
 
 func setupMockDB(t *testing.T) (*db2.SQLDB, sqlmock.Sqlmock, func()) {
@@ -107,6 +108,20 @@ func TestStore_GetUserByEmail(t *testing.T) {
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Errorf("there were unfulfilled expectations: %s", err)
 	}
+}
+
+func TestStore_GetUserByEmailNotFound(t *testing.T) {
+	db, mock, cleanup := setupMockDB(t)
+	t.Cleanup(cleanup)
+
+	const email = "missing@example.com"
+	mock.ExpectQuery("SELECT \\* FROM users WHERE email =").WithArgs(email).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "firstName", "lastName", "email", "password", "createdAt"}))
+
+	user, err := NewStore(db).GetUserByEmail(t.Context(), email)
+	require.EqualError(t, err, "user not found")
+	require.Nil(t, user)
+	require.NoError(t, mock.ExpectationsWereMet())
 }
 
 func TestStore_GetUserByID(t *testing.T) {

@@ -1,7 +1,11 @@
 package auth
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"errors"
 	"fmt"
+	"go-sample-rest-api/config"
 	"go-sample-rest-api/internal/user/model"
 	authmocks "go-sample-rest-api/mocks/auth"
 	"net/http"
@@ -9,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/stretchr/testify/require"
 )
 
 func TestCreateJWT(t *testing.T) {
@@ -24,7 +29,35 @@ func TestCreateJWT(t *testing.T) {
 	}
 }
 
+func TestValidateJWTDefault(t *testing.T) {
+	t.Run("accepts a token signed for this server", func(t *testing.T) {
+		token, err := NewAuthenticator().CreateJWT([]byte(config.Envs.JWTSecret), 42)
+		require.NoError(t, err)
+
+		parsed, err := validateJWTDefault(token)
+		require.NoError(t, err)
+		require.True(t, parsed.Valid)
+		require.Equal(t, "42", parsed.Claims.(jwt.MapClaims)["userID"])
+	})
+
+	t.Run("rejects an unsupported signing method", func(t *testing.T) {
+		_, key, err := ed25519.GenerateKey(rand.Reader)
+		require.NoError(t, err)
+		token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{"userID": "42"}).SignedString(key)
+		require.NoError(t, err)
+
+		_, err = validateJWTDefault(token)
+		require.ErrorContains(t, err, "unexpected signing method: EdDSA")
+	})
+}
+
+func TestGetUserIDFromContextWithoutUser(t *testing.T) {
+	require.Equal(t, -1, GetUserIDFromContext(t.Context()))
+}
+
 func TestWithJWTAuth(t *testing.T) {
+	originalValidator := validateJWT
+	t.Cleanup(func() { validateJWT = originalValidator })
 	// Handler that will be wrapped by the middleware
 	testHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		userID := GetUserIDFromContext(r.Context())
@@ -40,6 +73,7 @@ func TestWithJWTAuth(t *testing.T) {
 		token        string
 		setupFunc    func() jwtValidatorFunc
 		expectedCode int
+		lookupError  error
 	}{
 		{
 			name:  "Valid Token",
@@ -55,6 +89,27 @@ func TestWithJWTAuth(t *testing.T) {
 				}
 			},
 			expectedCode: http.StatusOK,
+		},
+		{
+			name:  "Unverified token",
+			token: "unverified_token",
+			setupFunc: func() jwtValidatorFunc {
+				return func(string) (*jwt.Token, error) {
+					return &jwt.Token{Valid: false}, nil
+				}
+			},
+			expectedCode: http.StatusForbidden,
+		},
+		{
+			name:  "User lookup failed",
+			token: "valid_token",
+			setupFunc: func() jwtValidatorFunc {
+				return func(string) (*jwt.Token, error) {
+					return &jwt.Token{Valid: true, Claims: jwt.MapClaims{"userID": "1"}}, nil
+				}
+			},
+			expectedCode: http.StatusForbidden,
+			lookupError:  errors.New("user not found"),
 		},
 		{
 			name:  "Invalid Token",
@@ -106,6 +161,8 @@ func TestWithJWTAuth(t *testing.T) {
 			mockStore := authmocks.NewMockUserLookup(t)
 			if tc.expectedCode == http.StatusOK {
 				mockStore.EXPECT().GetUserByID(req.Context(), 1).Return(&model.User{ID: 1}, nil).Once()
+			} else if tc.lookupError != nil {
+				mockStore.EXPECT().GetUserByID(req.Context(), 1).Return(nil, tc.lookupError).Once()
 			}
 			handler := WithJWTAuth(testHandler, mockStore)
 			handler.ServeHTTP(rr, req)
@@ -115,7 +172,4 @@ func TestWithJWTAuth(t *testing.T) {
 			}
 		})
 	}
-
-	// Reset the validateJWT function to prevent side effects in other tests
-	validateJWT = validateJWTDefault
 }

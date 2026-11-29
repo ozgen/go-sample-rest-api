@@ -1,7 +1,11 @@
 package auth
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func TestHashPassword(t *testing.T) {
@@ -20,15 +24,22 @@ func TestHashPassword(t *testing.T) {
 }
 
 func TestComparePasswords(t *testing.T) {
-	hash, err := HashPassword("password")
+	authenticator := NewAuthenticator()
+	hash, err := authenticator.HashPassword("password")
 	if err != nil {
 		t.Errorf("error hashing password: %v", err)
 	}
 
-	if !ComparePasswords(hash, []byte("password")) {
+	if !authenticator.ComparePasswords(hash, []byte("password")) {
 		t.Errorf("expected password to match hash")
 	}
-	if ComparePasswords(hash, []byte("notpassword")) {
+	if authenticator.ComparePasswords(hash, []byte("notpassword")) {
 		t.Errorf("expected password to not match hash")
 	}
+}
+
+func TestHashPasswordRejectsOverlongInput(t *testing.T) {
+	hash, err := HashPassword(strings.Repeat("a", 73))
+	require.ErrorIs(t, err, bcrypt.ErrPasswordTooLong)
+	require.Empty(t, hash)
 }

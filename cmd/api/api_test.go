@@ -42,4 +42,17 @@ func TestAPIServerRoutes(t *testing.T) {
 		require.Equal(t, "application/json", response.Header().Get("Content-Type"))
 		require.True(t, json.Valid(response.Body.Bytes()))
 	})
+
+	t.Run("missing Swagger file returns an error", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/swagger.json", nil))
+		require.Equal(t, http.StatusInternalServerError, response.Code)
+		require.Contains(t, response.Body.String(), "Failed to read swagger file")
+	})
+}
+
+func TestAPIServerRunRejectsInvalidPort(t *testing.T) {
+	server := NewAPIServer("127.0.0.1:65536", dbmocks.NewMockDB(t), storagemocks.NewMockImageStore(t))
+	require.ErrorContains(t, server.Run(), "invalid port")
 }

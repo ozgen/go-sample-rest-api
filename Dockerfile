@@ -19,7 +19,6 @@ FROM alpine:3.14
 
 WORKDIR /
 
-# ✅ Install required runtime dependencies
 RUN apk --no-cache add ca-certificates
 
 # Copy binaries from build stage

@@ -29,6 +29,8 @@ Here are the primary libraries and tools used:
 - **[golang-migrate](https://github.com/golang-migrate/migrate)** - For database migrations.
 - **[Azure Storage Blob Go](https://github.com/Azure/azure-storage-blob-go)** - For managing Azure Blob Storage.
 - **[Prometheus Go Client](https://github.com/prometheus/client_golang)** - For exposing custom metrics collected from the API.
+- **[OpenTelemetry](https://opentelemetry.io/docs/languages/go/)** - Records HTTP server metrics and exports them to Prometheus.
+- **[Logrus](https://github.com/sirupsen/logrus)** - Writes structured logs to standard output.
 - **[Swag](https://github.com/swaggo/swag)** and **[http-swagger](https://github.com/swaggo/http-swagger)** - Generate the API specification and serve Swagger UI.
 - **[Testify](https://github.com/stretchr/testify)** and **[sqlmock](https://github.com/DATA-DOG/go-sqlmock)** - Provide test assertions, mocks, and SQL expectations.
 - **[Mockery](https://github.com/vektra/mockery)** - Generates Testify mocks in packages that mirror the source layout, such as `mocks/user/repository`.
@@ -93,7 +95,9 @@ Swagger is served using `swaggo/http-swagger` integrated into the Gorilla Mux se
 Prometheus metrics are exposed at:
 [Prometheus Metrics Endpoint](http://localhost:8080/metrics)
 
-This endpoint is used by Prometheus to collect metrics about the application's performance and health, leveraging the Prometheus Go client.
+Prometheus can scrape Go runtime metrics, process metrics, and OpenTelemetry HTTP server metrics at `/metrics`. The `http_server_request_duration_seconds` histogram records API request duration by route template, method, and response status.
+
+Set `LOG_LEVEL` to control log verbosity. The default is `info`, which also applies when the supplied level is invalid.
 
 ## Deployment Instructions
 

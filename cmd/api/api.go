@@ -1,12 +1,15 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"go-sample-rest-api/config"
 	_ "go-sample-rest-api/docs"
 	"go-sample-rest-api/internal/auth"
 	cameraController "go-sample-rest-api/internal/camerametadata/controller"
 	cameraRepository "go-sample-rest-api/internal/camerametadata/repository"
 	cameraService "go-sample-rest-api/internal/camerametadata/service"
+	"go-sample-rest-api/internal/metrics"
 	db2 "go-sample-rest-api/internal/providers/db"
 	"go-sample-rest-api/internal/providers/storage"
 	"go-sample-rest-api/internal/user/controller"
@@ -17,7 +20,6 @@ import (
 	"os"
 
 	"github.com/gorilla/mux"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/sirupsen/logrus"
 	httpSwagger "github.com/swaggo/http-swagger"
 )
@@ -38,16 +40,23 @@ func NewAPIServer(addr string, db db2.DB, azureStorage storage.ImageStore) *APIS
 
 func (s *APIServer) Run() error {
 	log := logging.GetLogger()
+	telemetry, err := metrics.New()
+	if err != nil {
+		return fmt.Errorf("initialize metrics: %w", err)
+	}
+	defer telemetry.Shutdown(context.Background())
+
 	log.WithFields(logrus.Fields{
 		"address": s.address,
 	}).Info("Listening on")
 
-	return http.ListenAndServe(s.address, s.newRouter())
+	return http.ListenAndServe(s.address, s.newRouter(telemetry))
 }
 
-func (s *APIServer) newRouter() *mux.Router {
+func (s *APIServer) newRouter(telemetry *metrics.Metrics) *mux.Router {
 	router := mux.NewRouter()
 	subrouter := router.PathPrefix("/api/v1").Subrouter()
+	subrouter.Use(telemetry.Middleware())
 
 	// user
 	userStore := repository.NewStore(s.db)
@@ -65,7 +74,7 @@ func (s *APIServer) newRouter() *mux.Router {
 	subrouter.HandleFunc("/swagger.json", serveSwaggerFile).Methods(http.MethodGet)
 	subrouter.PathPrefix("/documentation/").Handler(httpSwagger.WrapHandler)
 	// metrics
-	router.Handle("/metrics", promhttp.Handler())
+	router.Handle("/metrics", telemetry.Handler())
 
 	return router
 }

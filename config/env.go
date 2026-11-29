@@ -1,8 +1,9 @@
 package config
 
 import (
-	"github.com/joho/godotenv"
 	"go-sample-rest-api/utils"
+
+	"github.com/joho/godotenv"
 )
 
 type Config struct {
@@ -22,8 +23,7 @@ type Config struct {
 var Envs = initConfig()
 
 func initConfig() Config {
-
-	//load env variables
+	// load env variables
 	godotenv.Load()
 
 	return Config{

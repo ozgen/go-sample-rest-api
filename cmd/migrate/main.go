@@ -2,7 +2,7 @@ package main
 
 import (
 	"go-sample-rest-api/config"
-	"go-sample-rest-api/db"
+	"go-sample-rest-api/internal/providers/db"
 	"log"
 	"os"
 
@@ -13,7 +13,6 @@ import (
 )
 
 func main() {
-
 	// Establish a new PostgreSQL connection
 	db, err := db.NewPostgresStorageConn(config.Envs)
 	if err != nil {

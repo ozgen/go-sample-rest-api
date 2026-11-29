@@ -3,9 +3,9 @@ package main
 import (
 	"go-sample-rest-api/cmd/api"
 	"go-sample-rest-api/config"
-	db2 "go-sample-rest-api/db"
+	db2 "go-sample-rest-api/internal/providers/db"
+	"go-sample-rest-api/internal/providers/storage"
 	"go-sample-rest-api/logging"
-	"go-sample-rest-api/storage"
 )
 
 func SetupServer() (*api.APIServer, error) {

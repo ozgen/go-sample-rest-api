@@ -1,36 +1,45 @@
-package api_test
+package api
 
 import (
-	"go-sample-rest-api/cmd/api"
-	"go-sample-rest-api/logging"
+	"encoding/json"
+	dbmocks "go-sample-rest-api/mocks/providers/db"
+	storagemocks "go-sample-rest-api/mocks/providers/storage"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
-func TestAPIServer_Run(t *testing.T) {
-	mockDB := new(api.MockDB)
-	mockAzureStorage := new(api.MockAzureStorage)
+func TestAPIServerRoutes(t *testing.T) {
+	server := NewAPIServer("", dbmocks.NewMockDB(t), storagemocks.NewMockImageStore(t))
+	router := server.newRouter()
 
-	server := api.NewAPIServer("localhost:8080", mockDB, mockAzureStorage)
-
-	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest("GET", "/api/v1/some-route", nil)
-
-	// Start the server in a goroutine
-	go func() {
-		if err := server.Run(); err != nil {
-			logging.GetLogger().Error("Server failed to run")
-		}
-	}()
-
-	// Make requests to the server
-	http.DefaultServeMux.ServeHTTP(recorder, request)
-
-	if status := recorder.Code; status != http.StatusNotFound {
-		t.Errorf("handler returned wrong status code: got %v want %v", status, http.StatusNotFound)
+	tests := []struct {
+		name, method, path string
+		wantStatus         int
+	}{
+		{"unknown route", http.MethodGet, "/api/v1/some-route", http.StatusNotFound},
+		{"login is registered", http.MethodPost, "/api/v1/login", http.StatusBadRequest},
+		{"camera metadata is registered", http.MethodPost, "/api/v1/camera_metadata", http.StatusBadRequest},
+		{"metrics is registered", http.MethodGet, "/metrics", http.StatusOK},
 	}
 
-	mockDB.AssertExpectations(t)
-	mockAzureStorage.AssertExpectations(t)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			request := httptest.NewRequest(test.method, test.path, nil)
+			router.ServeHTTP(response, request)
+			require.Equal(t, test.wantStatus, response.Code)
+		})
+	}
+
+	t.Run("Swagger JSON is served", func(t *testing.T) {
+		t.Chdir("../..")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/swagger.json", nil))
+		require.Equal(t, http.StatusOK, response.Code)
+		require.Equal(t, "application/json", response.Header().Get("Content-Type"))
+		require.True(t, json.Valid(response.Body.Bytes()))
+	})
 }

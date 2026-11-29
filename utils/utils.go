@@ -3,11 +3,12 @@ package utils
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/go-playground/validator/v10"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/go-playground/validator/v10"
 )
 
 func GetEnv(key, defaultValue string) string {
@@ -49,6 +50,7 @@ func ParseJSON(r *http.Request, v any) error {
 
 	return json.NewDecoder(r.Body).Decode(v)
 }
+
 func ParseJSONResponse(r *http.Response, v any) error {
 	if r.Body == nil {
 		return fmt.Errorf("missing request body")

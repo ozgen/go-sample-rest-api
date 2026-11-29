@@ -22,6 +22,20 @@ func TestGetEnv(t *testing.T) {
 	assert.Equal(t, defaultValue, GetEnv(envKey, defaultValue))
 }
 
+func TestGetEnvAsInt(t *testing.T) {
+	const key = "GO_SAMPLE_REST_API_TEST_INTEGER"
+	const fallback int64 = 7
+
+	t.Setenv(key, "42")
+	assert.Equal(t, int64(42), GetEnvAsInt(key, fallback))
+
+	t.Setenv(key, "invalid")
+	assert.Equal(t, fallback, GetEnvAsInt(key, fallback))
+
+	assert.NoError(t, os.Unsetenv(key))
+	assert.Equal(t, fallback, GetEnvAsInt(key, fallback))
+}
+
 func TestWriteJSON(t *testing.T) {
 	w := httptest.NewRecorder()
 	data := map[string]string{"hello": "world"}
@@ -69,6 +83,14 @@ func TestParseJSONResponse(t *testing.T) {
 	rrEmpty := httptest.NewRecorder()
 	errEmpty := ParseJSONResponse(rrEmpty.Result(), &result)
 	assert.NotNil(t, errEmpty)
+}
+
+func TestParseJSONWithMissingBody(t *testing.T) {
+	var result map[string]string
+	request, err := http.NewRequest(http.MethodPost, "/", nil)
+	assert.NoError(t, err)
+	assert.EqualError(t, ParseJSON(request, &result), "missing request body")
+	assert.EqualError(t, ParseJSONResponse(&http.Response{}, &result), "missing request body")
 }
 
 func TestGetTokenFromRequest(t *testing.T) {

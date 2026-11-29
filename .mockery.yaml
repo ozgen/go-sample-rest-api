@@ -1,0 +1,35 @@
+dir: 'mocks/{{ trimPrefix "internal/" .InterfaceDirRelative }}'
+pkgname: mocks
+structname: "Mock{{.InterfaceName}}"
+filename: "mock_{{snakecase .InterfaceName}}.go"
+template: testify
+force-file-write: true
+packages:
+  go-sample-rest-api/internal/auth:
+    interfaces:
+      Authenticator:
+      UserLookup:
+  go-sample-rest-api/internal/user/controller:
+    interfaces:
+      UserController:
+  go-sample-rest-api/internal/user/repository:
+    interfaces:
+      UserRepository:
+  go-sample-rest-api/internal/user/service:
+    interfaces:
+      UserService:
+  go-sample-rest-api/internal/camerametadata/controller:
+    interfaces:
+      CameraMetadataController:
+  go-sample-rest-api/internal/camerametadata/repository:
+    interfaces:
+      CameraMetadataRepository:
+  go-sample-rest-api/internal/camerametadata/service:
+    interfaces:
+      CameraMetadataService:
+  go-sample-rest-api/internal/providers/storage:
+    interfaces:
+      ImageStore:
+  go-sample-rest-api/internal/providers/db:
+    interfaces:
+      DB:
